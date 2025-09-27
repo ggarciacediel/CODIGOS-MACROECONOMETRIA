@@ -1,0 +1,1347 @@
+---
+title: "Macroeconometría"
+author: "GUSTAVO GARCIA CEDIEL"
+format: beamer
+classoption: aspectratio=1610
+header-includes:
+  - \usepackage{amsmath}
+fontsize: 11pt
+---
+
+## Programa
+
+
+- Clase 1: Introducción a la macroeconometría y a las series de tiempo
+
+- Clase 2: Modelos ARMA (MA)
+
+- Clase 3: Modelos ARMA (AR)
+
+- Clase 4: Modelos ARCH/GARCH
+
+- Clase 5: Modelos de tendencia
+
+- Clase 6: Modelos VAR
+
+- Clase 7: Modelos SVAR
+
+- Clase 8: Modelos VEC
+
+- Clase 9: Inferencia bayesiana
+
+- Clase 10: Pronósticos
+
+## Talleres
+
+1. Modelos ARMA
+
+2. Modelos ARCH/GARCH
+
+3. Modelos VAR/VEC
+
+4. Modelos BVAR/VEC
+
+5. Pronósticos
+
+## Bibliografía
+
+- Kilian & Lütkepohl, 2017. Structural Vector Autoregressive Analysis. Cambridge U. Press.
+- Lütkepohl, 2005. New Introduction to Multiple Time Series Analysis. Springer-Verlag.
+- Hamilton, J. 1994. Time series analysis. Princeton University Press.
+- Pesaran, 2015. Time Series and Panel Data Econometrics, Oxford University Press.
+
+## Series de tiempo
+
+Una gráfica es la primera y más importante herramienta en el análisis de series de tiempo.
+
+## Series de tiempo
+
+```{r, echo=FALSE}
+library(ggplot2)
+
+set.seed(123)
+
+
+n <- 200      
+rho <- 0.7      
+sigma <- 1     
+
+
+epsilon <- rnorm(n, mean = 0, sd = sigma)
+
+
+y <- numeric(n)
+y[1] <- epsilon[1]
+
+
+for (t in 2:n) {
+  y[t] <- rho * y[t-1] + epsilon[t]
+}
+
+df <- data.frame(time = 1:n, value = y)
+
+
+ggplot(df, aes(x = time, y = value)) +
+  geom_line(color = "blue") +
+  labs(title = "Simulación de una serie", x = "Time", y = "y_t") +
+  theme_minimal()
+```
+
+
+## Elementos esenciales de las series de tiempo
+
+**Tendencia**: en una serie describe su comportamiento de largo plazo. Esta puede modelarse de manera determinística o estocástica, o mixta, según convenga.
+
+**Estacionalidad**: es un movimiento similar que se presenta en la misma época del año: viajes a mitad o final de año. El concepto de estacionalidad usualmente se aplica solo a periodicidades menores d eun año. 
+
+Las series pueden ser **continuas** o **discretas**.
+
+## Proceso estocástico
+
+Un proceso estocástico $\{x_t\}$ se define como una secuencia de variables aleatorias ordenadas por un índice $t$, usualmente el tiempo, y puede escribirse como
+
+$$\{x_t\}=\{...,x_1,x_2,x_3,...\}$$
+
+Un proceso estocástico no es una serie de valores o datos ya conocidos a través del tiempo -esto lo llamamos serie de tiempo u una realización— sino de variables aleatorias, una para cada momento del tiempo. Nunca podremos predecir con total certeza el resultado para cada momento de tiempo, solo podremos hablar de probabilidad y aproximarnos a través de una distribución de probabilidad.
+
+## Proceso estocástico
+
+![Procesos estocásticos](procesos_series.png)
+
+## Proceso estocástico
+
+El proceso estocástico también es conocido como **mecanismo generador de datos**.
+
+El conjunto de todas las realizaciones posibles se denomina **ensamblaje** y corresponde al concepto de población o espacio muestral en la teoría elemental de probabilidad.
+
+La característica principal de un proceso determinístico es que todas las repeticiones son iguales. El resultado siempre es el mismo.
+
+## Elementos esenciales de las series de tiempo
+
+**Rezagos, primeras diferencias, logaritmos y tasas de crecimiento**
+
+- El primer rezago de una serie temporal $Y_t$ es $Y_{t-1}$; su $j$-ésimo rezago es $Y_{t-j}$.
+
+- La primera diferencia de una serie, $\Delta Y_t$, es su cambio entre los períodos $t-1$ y $t$; es decir, $\Delta Y_t = Y_t - Y_{t-1}$.
+
+- La primera diferencia del logaritmo de $Y$ es $\Delta \ln(Y) = \ln(Y_t) - \ln(Y_{t-1})$.
+
+- El cambio porcentual aproximado de $Y$ es aproximadamente $100 \cdot \Delta \ln(Y)$, donde la aproximación es más precisa cuando el cambio porcentual es pequeño.
+
+## Elementos esenciales de las series de tiempo
+
+```{r, warning=FALSE, echo=FALSE}
+
+library(ggplot2)
+library(gridExtra)
+
+set.seed(123)
+T <- 200
+epsilon <- rnorm(T, mean = 0, sd = 1)
+
+
+x_nivel <- numeric(T)
+x_nivel[1] <- 100
+for (t in 2:T) {
+  x_nivel[t] <- x_nivel[t-1] + epsilon[t]
+}
+x_nivel <- x_nivel - min(x_nivel) + 1  
+
+
+x_diff <- diff(x_nivel)
+
+
+x_log <- log(x_nivel)
+
+x_log_diff <- diff(x_log)
+
+df_nivel <- data.frame(t = 1:T, valor = x_nivel)
+df_diff <- data.frame(t = 2:T, valor = x_diff)
+df_log <- data.frame(t = 1:T, valor = x_log)
+df_log_diff <- data.frame(t = 2:T, valor = x_log_diff)
+
+
+p1 <- ggplot(df_nivel, aes(x = t, y = valor)) +
+  geom_line(color = "blue") +
+  labs(title = "Caminata aleatoria (nivel)", x = "Tiempo", y = "Valor")
+
+p2 <- ggplot(df_diff, aes(x = t, y = valor)) +
+  geom_line(color = "red") +
+  labs(title = "Primeras diferencias", x = "Tiempo", y = "Diferencia")
+
+p3 <- ggplot(df_log, aes(x = t, y = valor)) +
+  geom_line(color = "darkgreen") +
+  labs(title = "Logaritmo de la serie", x = "Tiempo", y = "log(valor)")
+
+p4 <- ggplot(df_log_diff, aes(x = t, y = valor)) +
+  geom_line(color = "purple") +
+  labs(title = "Diferencias del logaritmo", x = "Tiempo", y = "Δ log(valor)")
+
+grid.arrange(p1, p2, p3, p4, ncol = 2)
+
+```
+
+## Momentos incondicionales
+
+- Función de distribución acumulada incondicional
+
+$$F_{Y_t}(y)=\mathbb{P}[Y_t\leq y]$$
+- Esperanza (media) incondicional
+$$\mu_t\equiv\mathbb{E}(Y_t)=\int_{-\infty}^\infty ydF_{Y_t}(y)$$
+- Varianza incondicional
+$$\gamma_{0t}\equiv\mathbb{E}(Y_t-\mu_t)^2=\int_{-\infty}^\infty (y-\mu_t)^2dF_{Y_t}(y)$$
+- Autocovarianza
+$$\gamma_{jt}\equiv\mathbb{E}(Y_t-\mu_t)(Y_{t-1}-\mu_{t-j})$$
+
+## Estacionariedad
+
+El comportamiento de una serie de tiempo, su forma, sus movimientos y su apariencia visual dependen de la distribución de probabilidad que gobierna el mecanismo de generación de datos, o proceso estocástico, que la produce. 
+
+Dichas características pueden cambiar o no cambiar en el tiempo. Si cambian, será mucho más difícil modelar y más riesgoso hacer inferencias y predicciones. Si no cambian, condición que se conoce como estacionariedad, será más fácil modelar y hacer predicciones.
+
+## Estacionariedad
+
+Un proceso estocástico $\{x_t\}$ es estrictamente estacionario si sus propiedades estadísticas o probabilísticas no cambian con el tiempo.
+
+$\{Y_t\}$ es estacionario en covarianza o débilmente estacionario si el valor esperado y la matriz de covarianzas son finitas e independientes de $t$, y las autocovarianzas son independientes de $t$ para todo $k$.
+
+$\{Y_t\}$ es estrictamente estacionario si la distribución conjunta de $(Y_t,...,Y_{t+\ell})$ es independiente de $t$ para todo $\ell$.
+
+## Estacionariedad: ¿Cómo lograr estacionariedad?
+
+
+
+1. Remover la tendencia estimando, por algún método, curvas como:
+
+$$\hat{x}_t=\hat{\alpha}+\hat{\beta}t$$
+$$\hat{x}_t=e^{\hat{\alpha}+\hat{\beta}t}$$
+$$\hat{x}_t=\hat{\alpha}+\hat{\beta}t+\hat{\gamma}t^2$$
+
+y luego restando dichas curvas de la serie original $x_t$ de manera que $x_t-\hat{x}_t$ sea estacionaria.
+
+2. Estimar la tendencia por medio de un método o filtro que suavice la serie eliminando las fluctuaciones de corto plazo. Existen muchos en la literatura, entre ellos los de suavizado exponencial, promedio aritmético móvil, Holt-Winters y el filtro Hodrick-Prescott.
+
+3. Tomar primeras diferencias $x_t-x_{t-1}$ o tomar cambios porcentuales.
+
+
+## Estacionariedad: ¿Cómo lograr estacionariedad?
+
+4. Si la no estacionariedad está en la varianza, se puede atenuarla tomando logaritmos de los valores de la serie. Si la no estacionariedad está en la media, tomar logaritmos no la elimina, solo la modifica.
+
+5. Si la no estacionariedad es causada por la estacionalidad, se pueden emplear métodos para desestacionalizar (X-13, por ejemplo) o inlcuir variables dummy o rezagos de la variable dependiente.
+
+## Estacionariedad: un ejemplo
+
+**Ruido blanco**: la serie estocástica más aleatoria posible se denomina ruido blanco y es fundamental para el modelaje de las demás series de tiempo.
+
+$$x_t\sim iid(\mu, \sigma^2)$$
+
+El ruido blanco no es pronosticable a partir de su propio pasado, afortundamente la mayoría de las series económicas no son ruido blanco y pueden ser, al menos en algún grado, predichas a partir de su pasado.
+
+## Estacionariedad: un ejemplo
+
+```{r, echo=FALSE}
+
+set.seed(123)
+T <- 200
+
+
+ruido_normal <- rnorm(T, mean = 0, sd = 1)
+
+
+a <- -sqrt(3)
+b <- sqrt(3)
+ruido_uniforme <- runif(T, min = a, max = b)
+
+plot.ts(ruido_normal,
+        col = "blue",
+        main = "Ruido blanco con distribución normal",
+        ylab = "Valor", xlab = "Tiempo")
+
+
+plot.ts(ruido_uniforme,
+        col = "darkgreen",
+        main = "Ruido blanco con distribución uniforme (misma media y varianza)",
+        ylab = "Valor", xlab = "Tiempo")
+
+
+```
+
+## ¿Cómo determinar si una serie es ruido blanco?
+
+**Test de Box-Pierce (1970)**
+-¿Es esta serie un caso de ruido blanco?
+- $H_0:\rho_1=0,\rho_2=...=\rho_m=0$ (sí es ruido blanco)
+- Test: 
+    $$Q^*=T\sum_{j=1}^m\hat{\rho}_j^2 \stackrel{a}{\sim} \chi_{m-k}^2$$
+$k$ es el número de parámetros estimados
+- Si $Q^*>\chi_{m-k}(1-\alpha)$, rechazar $H_0$ con $100\alpha \%$ de significancia: la serie no es ruido blanco.
+
+La intuición es que si la serie no es ruido blanco, algunos $\hat{\rho}_j$ serán muy grandes, y entonces $Q^*$ también lo será. Esta prueba es un poco deficiente con las muestras pequeñas.
+
+## ¿Cómo determinar si una serie es ruido blanco?
+
+**Test de Ljung-Box (1978)**
+
+- ¿Es esta serie un caso de ruido blanco?
+    \item $H_0:\rho_1=0,\rho_2=...=\rho_m=0$ (sí es ruido blanco)
+- Test: 
+    $$Q=T(T+2)\sum_{j=1}^m\frac{\hat{\rho}_j^2}{T-j} \stackrel{a}{\sim} \chi_{m-k}^2$$
+$k$ es el número de parámetros estimados
+- Si $Q>\chi_{m-k}(1-\alpha)$, rechazar $H_0$ con $100\alpha \%$ de significancia: la serie no es ruido blanco.
+
+Es similar al anterior pero ajustado para muestras pequeñas.
+
+## ¿Cómo determinar si una serie es ruido blanco?
+
+**Test de Durbin-Watson (1950/1)**
+
+- ¿Hay autocorrelación de primer orden en esta serie?
+- $H_0:\rho_1=0$ (no hay autocorrelación) 
+    $$d=\frac{\sum_{t=2}^T(e_t-e_{t-1})^2}{\sum_{t=1}^Te_t^2}\approx 2(1-\hat{\rho}_1)$$
+(si  $T$ es grande)
+- Si $d$ está lejos de 2 según los valores críticos de DW, rechazar $H_0$: la serie sí presenta autocorrelación.
+
+Esta prueba no es válida para residuos de una ecuación donde haya rezagos de la variable dependiente.
+
+## ¿Cómo determinar si una serie es ruido blanco?
+
+*Ventajas de Box-Pierce/Ljung-Box sobre Durbin-Watson*
+
+- Box-Pierce / Ljung-Box evalúan la existencia de autocorrelación de cualquier orden, no solo de primer orden.
+- Sus resultados también son válidos para evaluar residuos de regresiones que contienen rezagos de la variable dependiente.
+
+## Ejemplo en R
+
+```{r}
+library(lmtest)
+set.seed(123)
+
+n <- 200
+wn <- rnorm(n, mean = 0, sd = 1)
+
+plot(wn, type = "l",
+     main = "Ruido blanco",
+     xlab = "Time", ylab = expression(e[t]),
+     col = "blue")
+```
+
+## Ejemplo en R
+
+```{r}
+
+bp_test <- Box.test(wn, lag = 20, type = "Box-Pierce")
+print(bp_test)
+
+
+lb_test <- Box.test(wn, lag = 20, type = "Ljung-Box")
+print(lb_test)
+
+
+dw_test <- dwtest(wn ~ 1)
+print(dw_test)
+```
+
+## Ergodicidad
+
+Cuando un proceso es tanto estacionario como ergódico, una sola realización finita, que es usualmente lo único que se tiene en la práctica para trabajar, permite inferir todo acerca de la ley de probabilidad del proceso.
+
+La ergodicidad permite usar información de una única realización para estimar promedios de ensamblajes utilizando como proxies los promedios de tiempo a lo largo de esa única realización disponible.
+
+*Ergódico en media*:
+$$\lim_{T\to\infty}\mathbb{E}\left[\left(\frac{1}{T}\sum_{t=1}^Ty_t-\mu\right)^2\right]=0$$
+
+*Ergódico en varianza*:
+$$\lim_{T\to\infty}\mathbb{E}\left[\left(\frac{1}{T}\sum_{t=1}^T(y_t-\mu)^2-\sigma^2_y\right)^2\right]=0$$
+
+## Ergodicidad
+
+Si el proceso es ergódico se puede estimar consistentemente:
+
+*Media*:
+$$\hat{\mu}=\frac{1}{T}\sum_{t=1}^T y_t$$
+
+*Varianza*:
+$$\hat{\gamma}_0=\frac{1}{T}\sum_{t=1}^T(y_t-\hat{\mu})^2$$
+
+*Autocovarianza*:
+$$\hat{\gamma}_\tau=\frac{1}{T}\sum_{t=1}^{T-\tau}(y_t-\hat{\mu})(y_{t+\tau}-\hat{\mu})$$
+
+*Autocorrelación*:
+$$\hat{\rho}_\tau=\frac{\hat{\gamma}_\tau}{\hat{\gamma}_0}$$
+para $\tau=1,2,...,T-1$
+
+## Autocovarianza y autocorrelación
+
+**Función de autocovarianza**:
+
+$$R(\tau)=\mathbb{E}(x_t-\mu)(x_{t-\tau}-mu),\hspace{0.3cm}|\tau|=0,1,2,...$$
+
+$$R(0)=\mathbb{E}(x_t-\mu)(x_t-\mu)=\mathbb{E}(x_t-\mu)^2=\text{Var}(x_t)$$
+
+**Función de autocorrelación**
+
+$$\phi_{xy}=\frac{\text{Cov}(x,y)}{\sqrt{\text{Var}(x)\text{Var}(y)}}$$
+
+Se obtiene la ACF:
+
+$$r(\tau)=\frac{R(\tau)}{R(0)}\hspace{0.3cm}|\tau|=0,1,2,...$$
+
+$$r(0)=\frac{R(0)}{R(0)}=1$$
+
+Hay simetría alrededor de $\tau$
+
+$$R(\tau)=R(-\tau)$$
+$$r(\tau)=r(-\tau)$$
+
+## Estimación de $R(\tau)$
+
+$$\hat{R}(\tau)=\frac{1}{n}\sum_{t=1+|\tau|}(x_t-\bar{x})(x_{t-|\tau|}-\bar{x})$$
+
+**Estimación de $r(\tau)$**
+
+$$\hat{r}(\tau)=\frac{\hat{R}(\tau)}{\hat{R}(0)}$$
+
+## Función de autocorrelación en la práctica
+
+La ACF estimada $\hat{r}(\tau)$ se conoce comúnmente como correlograma en un eje se grafica $\hat{r}(\tau)$ y en el otro $\tau$.
+
+1. Solo se muestra el eje positivo de $\tau$ debido a la propiedad de simetría.
+
+2. Se omite el dato para $\tau=0$ ya que se sabe que siempre vale uno.
+
+3. Se ponen líneas punteadas a $\pm 2$ desviaciones estándar de $\hat{r}(\tau)$, esto es, en $\pm \left(\frac{2}{\sqrt{n}}\right)$, bajo la hipótesis nula de que la serie es ruido blanco (si está por fuera de las líneas es estadísticamente significativo).
+
+## Función de autocorrelación en la práctica
+
+```{r, warning=FALSE, eval=FALSE}
+
+library(forecast)
+library(ggplot2)
+library(patchwork)
+
+
+set.seed(123)
+T <- 200
+
+ruido_blanco <- rnorm(T)
+random_walk <- cumsum(rnorm(T))
+ar1 <- arima.sim(model = list(ar = 0.7), n = T)
+ma1 <- arima.sim(model = list(ma = 0.7), n = T)
+tendencia_determinista <- 0.05 * (1:T) + rnorm(T)
+
+df_ruido_blanco <- data.frame(Tiempo = 1:T, Valor = ruido_blanco)
+df_random_walk <- data.frame(Tiempo = 1:T, Valor = random_walk)
+df_ar1 <- data.frame(Tiempo = 1:T, Valor = ar1)
+df_ma1 <- data.frame(Tiempo = 1:T, Valor = ma1)
+df_tendencia <- data.frame(Tiempo = 1:T, Valor = tendencia_determinista)
+
+p_ruido_blanco <- ggplot(df_ruido_blanco, aes(x = Tiempo, y = Valor)) +
+  geom_line(color = "steelblue") +
+  labs(title = "Serie: Ruido Blanco", x = "Tiempo", y = "Valor") +
+  theme_minimal()
+
+p_random_walk <- ggplot(df_random_walk, aes(x = Tiempo, y = Valor)) +
+  geom_line(color = "steelblue") +
+  labs(title = "Serie: Caminata Aleatoria", x = "Tiempo", y = "Valor") +
+  theme_minimal()
+
+p_ar1 <- ggplot(df_ar1, aes(x = Tiempo, y = Valor)) +
+  geom_line(color = "steelblue") +
+  labs(title = "Serie: AR(1) φ=0.7", x = "Tiempo", y = "Valor") +
+  theme_minimal()
+
+p_ma1 <- ggplot(df_ma1, aes(x = Tiempo, y = Valor)) +
+  geom_line(color = "steelblue") +
+  labs(title = "Serie: MA(1) θ=0.7", x = "Tiempo", y = "Valor") +
+  theme_minimal()
+
+p_tendencia <- ggplot(df_tendencia, aes(x = Tiempo, y = Valor)) +
+  geom_line(color = "steelblue") +
+  labs(title = "Serie: Tendencia Determinista", x = "Tiempo", y = "Valor") +
+  theme_minimal()
+
+acf_rb <- acf(ruido_blanco, plot = FALSE)
+df_acf_rb <- data.frame(Lag = acf_rb$lag[-1], ACF = acf_rb$acf[-1])
+
+p_acf_rb <- ggplot(df_acf_rb, aes(x = Lag, y = ACF)) +
+  geom_bar(stat = "identity", fill = "tomato") +
+  labs(title = "ACF: Ruido Blanco", x = "Rezago", y = "Autocorrelación") +
+  theme_minimal()
+
+acf_rw <- acf(random_walk, plot = FALSE)
+df_acf_rw <- data.frame(Lag = acf_rw$lag[-1], ACF = acf_rw$acf[-1])
+
+p_acf_rw <- ggplot(df_acf_rw, aes(x = Lag, y = ACF)) +
+  geom_bar(stat = "identity", fill = "tomato") +
+  labs(title = "ACF: Caminata Aleatoria", x = "Rezago", y = "Autocorrelación") +
+  theme_minimal()
+
+acf_ar1 <- acf(ar1, plot = FALSE)
+df_acf_ar1 <- data.frame(Lag = acf_ar1$lag[-1], ACF = acf_ar1$acf[-1])
+
+p_acf_ar1 <- ggplot(df_acf_ar1, aes(x = Lag, y = ACF)) +
+  geom_bar(stat = "identity", fill = "tomato") +
+  labs(title = "ACF: AR(1)", x = "Rezago", y = "Autocorrelación") +
+  theme_minimal()
+
+acf_ma1 <- acf(ma1, plot = FALSE)
+df_acf_ma1 <- data.frame(Lag = acf_ma1$lag[-1], ACF = acf_ma1$acf[-1])
+
+p_acf_ma1 <- ggplot(df_acf_ma1, aes(x = Lag, y = ACF)) +
+  geom_bar(stat = "identity", fill = "tomato") +
+  labs(title = "ACF: MA(1)", x = "Rezago", y = "Autocorrelación") +
+  theme_minimal()
+
+acf_tendencia <- acf(tendencia_determinista, plot = FALSE)
+df_acf_tendencia <- data.frame(Lag = acf_tendencia$lag[-1], ACF = acf_tendencia$acf[-1])
+
+p_acf_tendencia <- ggplot(df_acf_tendencia, aes(x = Lag, y = ACF)) +
+  geom_bar(stat = "identity", fill = "tomato") +
+  labs(title = "ACF: Tendencia Determinista", x = "Rezago", y = "Autocorrelación") +
+  theme_minimal()
+
+
+final_plot <- (p_ruido_blanco / p_acf_rb) |
+  (p_random_walk / p_acf_rw) |
+  (p_ar1 / p_acf_ar1) |
+  (p_ma1 / p_acf_ma1) |
+  (p_tendencia / p_acf_tendencia)
+
+final_plot
+```
+
+## Autocorrelograma parcial
+
+La $m$-ésima autocorrelación parcial $\hat{a}_m^{(m)}$ se estima por OLS como el último coeficiente de una regresión de $y$ en una constante y sus $m$ valores más recientes:
+
+$$y_t=c+\hat{a}_1^{(m)}y_{t-1}+\hat{a}_2^{(m)}y_{t-2}+...+\hat{a}_m^{(m)}y_{t-m}+\hat{\epsilon}_{t+1}$$
+
+La idea es medir el efecto directo de, por ejemplo, $y_{t-1}$ sobre $y_{t+1}$, controlando por el efecto indirecto que $y_{t-1}$ pueda tener sobre $y_{t+1}$ a través de $y_t$. 
+
+Si los datos están generados por un proceso AR(p), entonces el estimador $\hat{a}_m^{(m)}$ tiene una varianza alrededor del verdadero valor (cero) aproximada por
+
+$$\text{Var } \left[\hat{a}_m^{(m)}\right]\approx \frac{1}{T}\hspace{0.3cm} \text{para }m=p+1,p+2,...$$
+
+## Autocorrelograma parcial
+
+Los modelos univariados en la práctica más comunes son los modelos AR y los modelos MA, el autocorrelograma y el autocorrelograma parcial (que se construyen con la autocorrelación y la autocorrelación parcial) permiten identificar qué tipo de proceso generó los datos.
+
+## Operador de rezago
+
+Una herramienta útil en el análisis de series de tiempo es el operador de rezago, denotado $L$. Sirve para expresar ecuaciones en diferencia, que es la forma típica de los modelos para series de tiempo discretas. Se define la operación de rezago como
+
+$$L^iy_t\equiv y_{t-i}$$
+
+1. $Lc=c$
+2. $(L^i+L^j)y_t=L^iy_t+L^jy_t$
+3. $L^iL^jy_t=L^i(L^jy_t)=L^iy_{t-j}=y_{t-i-j}$
+4. $L^{-i}y_t=y_{t+i}$
+5. Para $|a|<1$, la suma infinita $(1+aL+a^2L^2+a^3L^3+...)y_t=\frac{y_t}{1-aL}$.
+6. Para $|a|>1$, la suma infinita $(1+(aL)^{-1}+(aL)^{-2}+(aL)^{-3}+...)y_t=\frac{-aLy_t}{1-aL}$
+
+## Ecuaciones en diferencias
+$$x_t-\alpha x_{t-1}=f_t$$
+$$x_t=x_t^h+x_t^p$$
+
+**Caso sencillo**:
+
+$$x_{t+1}=ax_t$$
+$$x_t=a^tx_0$$
+
+**Ecuaciones lineales**:
+
+$$x_{t+1}=ax_t+b$$
+$$x_t=a^t\left(x_0-\frac{b}{1-a}\right)+\frac{b}{1-a},\hspace{0.4cm}(a\neq 1)$$
+
+Con $a=1$
+$$x_t=x_0+tb$$
+
+## Ecuaciones en diferencias
+
+**Estabilidad**:
+
+$$x_{t+1}=x_t=x^*$$
+$$x^*=\frac{b}{1-a}$$
+
+Si $|a|<1$, la solución converge al estado de equilibrio a medida que $t\to \infty$.
+
+## Ecuaciones en diferencias
+
+**Ecuaciones en diferencias de segundo orden**:
+
+$$x_{t+2}+a_tx_{t+1}+b_tx_{t}=c_t$$
+
+La solución viene de separar la parte homogénea de la parte particular
+
+$$x_t=Au_t^{(1)}+Bu_t^{(2)}+u^*_t$$
+
+## Ecuaciones en diferencias
+
+**Coeficientes constantes**:
+$$x_{t+2}+ax_{t+1}+bx_{t}=0$$
+
+La solución depende de las raíces de la ecuación característica: $m^2+am+b=0$
+1. Si $a^2-4b>0$, son reales y diferentes
+
+$$x_t=Am_1^t+Bm_2^t$$
+2. Si $a^2-4b=0$, son reales e iguales
+
+$$x_t=(A+Bt)m^t$$
+3. Si $a^2-4b<0$, son imaginarias
+
+$$x_t=r^t(A \cos \theta t+ B\sin \theta t ), r=\sqrt{b}$$
+
+
+## Ecuaciones en diferencias
+
+**Estabilidad**:
+
+La ecuación $x_{t+2}+ax_{t+1}+bx_{t}=c$ es estable si y solo se cumplen las siguientes dos condiciones equivalentes:
+
+1. Las raíces de la ecuación característica tienen modulo estrictamente menor a 1.
+
+2. $|a|<(1+b)$ y $b < 1$.
+
+## Ecuaciones en diferencias
+
+**Ecuaciones de orden mayor**:
+
+$$x_{t+n}+a_1x_{t+n-1}+...+a_nx_t=b_t$$
+
+Para que una ecuación de orden mayor sea estable es necesario que todas las raíces del polinomio característico tengan un módulo estrictamente menor a 1.
+
+## Suavizamiento
+
+En muchas ocasiones es importante estimar la tendencia de una serie, ya sea por que esta es de interés en sí misma o porque se propone convertir la serie original en estacionaria restándole la tendencia. Los métodos de suavizado remueven el ruido y las fluctuaciones de corto plazo de una serie y dejan solo su movimiento de largo plazo.
+
+## Suavizado aritmético
+
+Uno de estos métodos es el suavizado aritmético, conocido como suavizado de promedio movil. El objetivo es obtener una versión suavizada $s_t$ de la serie original $x_t$.
+
+Se pueden llevar a cabo de tres formas:
+
+- Aritmético centrado sobre $2m+1$
+
+- Promedio rezagado
+
+- Promedio hacia adelante
+
+## Suavizado aritmético
+
+- Promedio aritmético en un momento de tiempo se puede tomar centrado sobre $2m+1$ términos: $m$ hacia adelante de $t$ y $m$ hacia atrá de $t$
+$$s_t=\frac{1}{2m+1}\sum_{i=-m}^m x_{t+i}$$
+
+## Suavizado aritmético
+
+```{r, echo=FALSE, warning=FALSE}
+
+library(zoo)
+
+
+library(forecast)
+
+
+set.seed(123)
+
+n <- 200                
+rho <- 0.5              
+sigma <- 1                
+season_period <- 6    
+
+
+epsilon <- rnorm(n, mean = 0, sd = sigma)
+x <- numeric(n)
+x[1] <- epsilon[1]
+for (t in 2:n) {
+  x[t] <- rho * x[t-1] + epsilon[t]
+}
+
+
+season_pattern <- c(2, -1, 3, -2, 1, -3) 
+seasonal_effect <- rep(season_pattern, length.out = n)
+
+m <- 5
+s_centered <- rollmean(x, k = 2*m+1, align = "center", fill = NA)
+
+
+par(mfrow = c(1, 1))
+plot(x, type = "l", main = "Suavizado aritmético centrado", col = "gray", xlab = "Time", ylab = expression(x[t]))
+lines(s_centered, col = "red", lwd = 2)
+legend("topright", legend = c("Original", "Centrado MA"), col = c("gray", "red"), lwd = 2)
+
+```
+
+## Suavizado aritmético
+
+- Promedio rezagado: se toma sobre los $m+1$ últimos términos (incluido el del tiempo $t$) y se pierden $m$ observaciones de $s_t$ al principio de la serie.
+$$s_t=\frac{1}{m+1}\sum_{i=1}^m x_{t-i}$$
+
+## Suavizado aritmético
+```{r, echo=FALSE, warning=FALSE}
+
+s_lagged <- rollmean(x, k = m+1, align = "right", fill = NA)
+
+
+par(mfrow = c(1, 1))
+plot(x, type = "l", main = "Suavizado aritmético rezagado", col = "gray", xlab = "Time", ylab = expression(x[t]))
+lines(s_lagged, col = "blue", lwd = 2)
+legend("topright", legend = c("Original", "Rezagado MA"), col = c("gray", "blue"), lwd = 2)
+
+```
+
+## Suavizado aritmético
+
+- Promedio hacia adelante: se toma sobre los $m+1$ términos futuros (incluido el del tiempo $t$) y se pierden $m$ obseravciones de $s_t$ al final de la serie.
+$$s_t=\frac{1}{m+1}\sum_{i=0}^m x_{t+i}$$
+
+## Suavizado aritmético
+
+```{r, echo=FALSE, warning=FALSE}
+
+s_forward <- rollmean(x, k = m+1, align = "left", fill = NA)
+
+
+par(mfrow = c(1, 1))
+plot(x, type = "l", main = "Suavizado aritmético hacia adelante", col = "gray", xlab = "Time", ylab = expression(x[t]))
+lines(s_forward, col = "green", lwd = 2)
+legend("topright", legend = c("Original", "Adelante MA"), col = c("gray", "green"), lwd = 2)
+
+```
+
+## Suavizado aritmético
+
+En cualquiera de las expresiones anteriores, cuanto mayor sea $m$, más suave será la serie $s_t$ resultante pero también más lenta será en reflejar los cambios de tendencia a lo largo de $x_t$.
+
+| Características                             | Sugerencia para $m$ |
+|---------------------------------------------|-------------------------|
+| Datos con mucho ruido                       | Mayor $m$ (más suavizado) |
+| Preservar fluctuaciones de corto plazo      | Menor $m$ |
+| Revelar tendencia de mediano plazo          | $m$ moderado (5–10% del tamaño de la muestra) |
+| Datos con estacionalidad clara (e.g., meses)| Establecer $m$ ≈ mitad del ciclo estacional (e.g., 6 meses si el ciclo estacional es de 12 meses) |
+
+## Suavizado exponencial de Holt-Winters
+
+Este método utiliza ponderaciones que caen exponencialmente para motivar la expresión de la serie suavizada $s_T$:
+
+$$s_t=Ax_t+(1-A)Ax_{t-1}+(1-A)^2Ax_{t-2}+(1-A)^3Ax_{t-3}+...$$
+
+Esto puede reescribirse como
+
+$$s_t=(1+(1-A)L+(1-A)^2L^2+(1-A)^3L^3+...)Ax_t$$
+$$s_t=\frac{Ax_t}{1-(1-A)L}$$
+
+De donde:
+
+$$s_t-(1-A)s_{t-1}=Ax_t$$
+$$s_t=Ax_t+(1-A)s_{t-1}$$
+
+con $0<A<1$.
+
+## Suavizado exponencial de Holt-Winters
+
+
+
+```{r, echo=FALSE, warning=FALSE}
+# Cargar librerías
+library(forecast)
+
+set.seed(123)
+
+n <- 200                   
+rho <- 0.5              
+sigma <- 1         
+season_period <- 6
+
+
+epsilon <- rnorm(n, mean = 0, sd = sigma)
+x <- numeric(n)
+x[1] <- epsilon[1]
+for (t in 2:n) {
+  x[t] <- rho * x[t-1] + epsilon[t]
+}
+
+
+season_pattern <- c(2, -1, 3, -2, 1, -3)
+seasonal_effect <- rep(season_pattern, length.out = n)
+
+
+y <- x + seasonal_effect
+
+
+y_ts <- ts(y, frequency = season_period)
+
+
+hw_model <- HoltWinters(y_ts, seasonal = "additive")
+
+
+par(mfrow = c(1,1))
+plot(y_ts, type = "l", main = "Serie estacionaria + estacionalidad cada 6 periodos", col = "gray",
+     xlab = "Tiempo", ylab = expression(y[t]))
+lines(fitted(hw_model)[, "xhat"], col = "blue", lwd = 2)
+legend("topright", legend = c("Serie original", "Holt-Winters ajustado"),
+       col = c("gray", "blue"), lwd = 2)
+```
+
+## Filtro de Hodrick-Prescott
+
+Para estimar la tendencia de una serie se ha popularizado el filtro Hodrick-Prescott. El filtro calcula una versión suavizada de la serie, llamada $s_t$, a partir de la serie original $x_t$ y escoge la secuencia $\{s_t\}$ que combine dos objetivos contradictorios:
+
+- Minimizar la varianza de $x_t$ (varianza) alrededor de $s_t$
+
+- Restricción sobre la segunda derivada de $s_t$ para buscar que el movimiento anterior sea lo más parecido posible al siguiente.
+
+## Filtro de Hodrick-Prescott
+
+Se busca una serie $\{s_t\}$ que minimice
+
+$$\sum_{t=1}^n (x_t-s_t)^2+\lambda \sum_{t=1}^{n-1}[(s_{t+1}-s_t)-(s_t-s_{t-1})]^2$$
+
+Donde el parámetro $\lambda > 0$ controla el grado de suavizado. Cuanto mayor sea $\lambda$, mayor será el suavizado porque le de más peso al hecho de que el movimiento anterior de $s_t$ se parezca al siguiente.
+
+## Filtro de Hodrick-Prescott
+
+Los autores utilizaron el fitlro para descomponer series macroeconómicas $x_t$ en su tendencia de largo plazo (componente de crecimiento) $s_t$ y en sus fluctuaciones de corto plazo (componente cíclico) $x_t-s_t$. Se recomiendan valores de 1600 para series trimestrales anualizadas, 100 para anuales y 14400 para mensuales.
+
+## Filtro de Hodrick-Prescott
+
+```{r}
+
+
+library(mFilter)
+
+
+set.seed(123)
+
+n <- 200           
+rho <- 0.5          
+sigma <- 1                  
+season_period <- 6         
+
+
+epsilon <- rnorm(n, mean = 0, sd = sigma)
+x <- numeric(n)
+x[1] <- epsilon[1]
+for (t in 2:n) {
+  x[t] <- rho * x[t-1] + epsilon[t]
+}
+
+season_pattern <- c(2, -1, 3, -2, 1, -3)  
+seasonal_effect <- rep(season_pattern, length.out = n)
+
+
+y <- x + seasonal_effect
+
+y_ts <- ts(y, frequency = season_period)
+
+
+hp_result <- hpfilter(y_ts, freq = 100)
+
+par(mfrow = c(1,1))
+plot(y_ts, type = "l", main = "Serie estacionaria + estacionalidad con Hodrick-Prescott",
+     xlab = "Tiempo", ylab = expression(y[t]), col = "gray")
+lines(hp_result$trend, col = "red", lwd = 2)
+legend("topright", legend = c("Serie original", "Tendencia HP"),
+       col = c("gray", "red"), lwd = 2)
+```
+
+## Ajuste estacional
+
+Una serie estacional presenta movimientos similares cada año aproximadamente por la misma época. 
+
+- Variaciones climáticas
+- Normas tributarias
+- Días de fiesta
+- Costumbres sociales
+
+## Ajuste estacional
+
+Una serie estacional muestra barras significativas en las frecuencias estacionales en su ACF; si la serie estacional es trimestral mostrará correlaciones significativas para rezagos 4, 8, 12, etc. y si es mensual mostrará autocorrelaciones significativas para rezagos 12, 24, 36, etc.
+
+## Ajuste estacional
+
+```{r, echo=FALSE, warning=FALSE}
+library(zoo)
+pib <- read.csv("datos_pib.csv")
+
+
+pib$Fecha <- as.Date(pib$Fecha)
+
+pib_zoo <- zoo(pib$PIB, order.by = pib$Fecha)
+
+par(mfrow = c(2, 1))
+plot(pib_zoo, main = "PIB Serie Temporal", xlab = "Fecha", ylab = "PIB")
+Pacf(pib$PIB, lag.max = 24)
+
+par(mfrow = c(1, 1))
+```
+
+## Ajuste estacional
+
+
+Procedimiento de desestacionalización:
+
+1. Considere una serie $x_t$.
+
+2. Obtener una tendencia $s_t$ de la serie que se desea desestacionalizar.
+
+3. La forma preferida es a través de un promedio aritmético centrado con suficientes términos apra cubrir un periodo anual.
+
+4. Trimestral $m=2$ a cada lado, mensual $m=6$ a cada lado.
+
+5. Una vez obtenida la serie suavizada, se calculan las diferencias. En el caso aditivo $x_t-s_t$ y $\frac{x_t}{s_t}$ en el caso multiplicativo.
+
+6. Se promedian las diferencias según sea el caso para cada mes o trimestre. Estos promedios se conocen como factores estacionales o de escala $f_i$. Representan los movimientos estacionales típicos de cada mes o trimestre.
+
+7. La serie desestacionalizada se obtiene:
+
+  - Caso aditivo: restando los factores de la serie original.
+  - Caso multiplicativo: dividiendo la serie original por el factor del mes o trimestre correspondiente.
+
+Los factores estacionales deben normalizarse para que tengan media 0 en el caso aditivo o producto unitario en el caso multiplicativo.
+
+## Ajuste estacional
+
+```{r}
+
+data <- read.csv("datos_pib.csv")
+
+pib_ts <- ts(data$PIB, start = c(2000, 1), frequency = 4)
+
+m <- 4
+window_size <- 2 * m + 1
+
+
+s_t <- rollmean(pib_ts, k = window_size, align = "center", fill = NA)
+
+
+d_t <- pib_ts - s_t
+
+
+aux <- data.frame(
+  trimestre = cycle(pib_ts),
+  d_t = d_t
+)
+
+factores_estacionales <- tapply(aux$d_t, aux$trimestre, mean, na.rm = TRUE)
+factores_estacionales <- factores_estacionales - mean(factores_estacionales, na.rm = TRUE)
+
+
+factores_repetidos <- rep(factores_estacionales, length.out = length(pib_ts))
+serie_desestacionalizada <- pib_ts - factores_repetidos
+
+
+par(mfrow = c(2, 2))
+
+
+plot(pib_ts, type = "l", main = "Serie Original", col = "gray", xlab = "Tiempo", ylab = "PIB")
+
+
+plot(s_t, type = "l", main = "Tendencia Suavizada", col = "blue", xlab = "Tiempo", ylab = "s_t")
+
+
+barplot(factores_estacionales, main = "Factores Estacionales (Aditivos)", col = "skyblue", names.arg = paste("T", 1:4, sep=""))
+
+
+plot(serie_desestacionalizada, type = "l", main = "Serie Desestacionalizada", col = "red", xlab = "Tiempo", ylab = "PIB ajustado")
+
+par(mfrow = c(1, 1))
+
+```
+
+## Modelos ARMA
+
+![Procesos estocásticos](procesos_series.png)
+
+## ¿Qué es una serie de tiempo?
+
+Una serie de tiempo $\{y_t\}_{t=1}^T$ es una realización de un proceso estocástico. ¿Qué nos gustaría hacer con esta serie de tiempo? Imaginemos a la serie de tiempo como la parte de un proceso estocástico para la cual ya tenemos las realizaciones del proceso (un valor por periodo).
+
+$$\underbrace{y_1, y_2,...,y_T}_\text{datos observados},\underbrace{y_{T+1},y_{T+2},...}_\text{futuro}$$
+
+Nos gustaría saber la distribución condicional
+
+$$\mathbb{P}[y_{T+j}\leq x | y_1,...,y_T]$$
+
+Esto nos permitiría utilizar nuestra serie de tiempo para pronosticar los valores futuros de la serie, así como precisar su variabilidad:
+
+$$\mathbb{E}[y_{T+j}]\equiv \mathbb{E}[y_{T+j}|y_1,...,y_T]$$
+$$\text{Var}[y_{T+j}]\equiv \text{Var}[y_{T+j}|y_1,...,y_T]$$
+
+## ¿Qué es una serie de tiempo?
+
+En la práctica, puede ser que nunca conozcamos el verdadero proceso generador de datos (PGD) (el proceso estocástico del cual fueron obtenidos los valores de nuestra serie de tiempo). Nuestra tarea es desarrollar modelos que capturen la esencia del verdadero PGD. Las ecuaciones en diferencia estocásticas son una manera muy conveniente de modelas procesos económicos dinámicos.
+
+## Ruido blanco y el modelo clásico de regresión lineal
+
+En el MCRL se asume que
+
+$$y_t=x_t'\beta +\epsilon_t$$
+
+donde para todas las observaciones $t=1,2,...,T$ el término de error cumple que:
+
+$$\mathbb{E}[\epsilon_t]=0\text{(media cero)}$$
+$$\text{Var}[\epsilon_t]=\sigma^2\text{(no hay heterocedasticidad)}$$
+$$\mathbb{E}[\epsilon_t\epsilon\tau]=0, \text{ si }t\neq \tau\text{(no hay autocorrelación)}$$
+
+## Ruido blanco y el modelo clásico de regresión lineal
+
+Es decir, el MCRL aplicado a series de tiempo asume que el error es un proceso de ruido blanco. Sin embargo, en la práctica rara vez se satisface ese supuesto cuando se ajusta un modelo de regersión lineal a datos de series de tiempo. En esta clase aprenderemos a modelar series de tiempo en función de:
+
+- Sus valores rezagados (procesos autorregresivos)
+
+- Valores rezagados de un ruido blanco (procesos de media móvil)
+
+## Ruido blanco y el modelo clásico de regresión lineal
+
+Primero estudiamos las propiedades teóricas de procesos estocásticos. Luego tratamos de identificar el PGD de nuestra serie a partir de sus estadísticos muestrales, comparándolos con los estadísticos de los procesos del punto anterior. Finalmente, utilizamos nuestro modelo estimado para
+
+- Análisis de escenarios: ¿Qué pasaría con la serie de tiempo si recibe una perturbación estocástica de cierta magnitud? (función impulso respuest)
+- Pronósticos: ¿qué valores esperamos ver en el futuro para esta serie de tiempo?
+
+
+## Modelos
+
+*Ruido blanco*: es una secuencia $\{\epsilon_t\}$ cuyos elementos satisfacen,
+$$\mathbb{E}(\epsilon_t)=0$$
+$$\mathbb{E}(\epsilon_t^2)=\sigma^2$$
+$$\mathbb{E}(\epsilon_t\epsilon_\tau)=0\text{ para }t\neq \tau$$
+
+*Proceso media móvil*: sea $\{\epsilon_t\}$ ruido blanco; el proceso estocástico
+
+$$y_t=\epsilon_t+\theta_1\epsilon_{t-1}+...+\theta_1\epsilon_{t-q}$$
+
+con $\theta_q\neq 0$ es llamado un proceso MA(q).
+
+## Modelos
+
+*Proceso autorregresivo*: sea $\{\epsilon_t\}$ ruido blanco; el proceso estocástico
+
+$$y_t=\phi_1y_{t-1}+...+\phi_py_{t-p}+\epsilon_t$$
+
+con $\phi_p\neq 0$ es llamado un proceso AR(p).
+
+*Autorregresivo media móvil*: sea $\{\epsilon_t\}$ ruido blanco; el proceso estocástico
+
+$$y_t=\phi_1y_{t-1}+...+\phi_py_{t-p}+...+\phi_t+\phi_1\epsilon_{t-1}+...+\theta_q\epsilon_{t-q}$$
+
+## Proceso de media móvil MA(q)
+
+
+
+Sea $\{\epsilon_t\}_{t=-\infty}^\infty$ un proceso de ruido blanco. Se define el proceso MA(1) como:
+
+$$y_t=\mu+\epsilon_t+\theta \epsilon_{t-1}$$
+$$y_t=\mu+(1+\theta\text{L})\epsilon_t$$
+
+## Proceso de media móvil MA(q)
+
+Su valor esperado es:
+
+$$\mathbb{E}[y_t]=\mu+\mathbb{E}[\epsilon_t]+\theta\mathbb{E}[\epsilon_{t-1}]$$
+$$=\mu+0+0\theta$$
+$$=\mu$$
+
+## Proceso de media móvil MA(q)
+
+Su varianza es
+
+$$
+\begin{aligned}
+    \text{Var}[y_t]&=\mathbb{E}[(y_t-\mathbb{E}[y_t])^2]\\
+    &=\mathbb{E}[(y_t-\mu)^2]\\
+    &=\mathbb{E}[(\epsilon_t+\theta\epsilon_{t-1})^2]\\
+    &=\mathbb{E}[\epsilon_t^2+2\theta\epsilon_t\epsilon_{t-1}+\theta^2\epsilon_{t-1}^2]\\
+    &=\mathbb{E}[\epsilon^2_t]+2\theta\mathbb{E}[\epsilon_t\epsilon_{t-1}]+\theta^2\mathbb{E}[\epsilon^2_{t-1}]\\
+    &=\sigma^2+2\theta \cdot 0+\theta^2\sigma^2\\
+    &=(1+\theta^2)\sigma^2
+\end{aligned}
+$$
+
+## Proceso de media móvil MA(q)
+
+Su autocovarianza $j$, para $j\geq 1$ es
+
+$$
+\begin{aligned}
+    \text{Cov}[y_t,y_{t-j}]&=\mathbb{E}[(y_t-\mu)(y_{t-1}-\mu)]\\
+    &=\mathbb{E}[(\epsilon_t+\theta\epsilon_{t-1})(\epsilon_{t-j}+\theta\epsilon_{t-j-1})]\\
+    &=\mathbb{E}[\epsilon_t\epsilon_{t-j}+\theta\epsilon_t\epsilon_{t-j-1}+\theta\epsilon_{t-1}\epsilon_{t-j}+\theta^2\epsilon_{t-1}\epsilon_{t-j-1}]\\
+    &=0+0\theta+\theta\mathbb{E}[\epsilon_{t-1}\epsilon_{t-j}]+0\theta^2\\\
+    &=\theta\mathbb{E}[\epsilon_{t-1}\epsilon_{t-j}]
+\end{aligned}
+$$
+
+$$\text{Cov}[y_t,y_{t-j}]=\begin{cases}
+    \theta\sigma^2&\text{ si }j=1 \\
+    0&\text{ si }j>1
+\end{cases}
+$$
+
+## Proceso de media móvil MA(q)
+
+Su función de autocorrelación es
+
+$$\rho_j[y_t,y_{t-j}]=\begin{cases}
+    \frac{\theta}{1+\theta^2}&\text{ si }j=1 \\
+    0&\text{ si }j>1
+\end{cases}
+$$
+
+## Proceso de media móvil MA(q)
+
+Resumiendo los resultados obtenidos
+
+$$
+\begin{aligned}
+    \mathbb{E}[y_t]&=\mu\\
+    \text{Var}[y_t]&=(1+\theta^2)\sigma^2\\
+    \text{Cov}[y_t,y_{t-j}]&=\begin{cases}
+    \theta\sigma^2&\text{ si }j=1 \\
+    0&\text{ si }j>1
+\end{cases}
+\end{aligned}
+$$
+vemos que ninguno de estos momentos depende del tiempo $t$, por lo que el proceso MA(1) siempre es covarianza-estacionario (débilmente estacionario).
+
+## Invertibilidad de un proceso MA(1)
+
+Supongamos que $\mu=0$, con lo que el proceso es 
+
+$$y_t=\epsilon_t+\epsilon_{t-1}=(1+\theta\text{L})\epsilon_t$$
+
+Siempre que $|\theta|<1$ podemos invertir el polinomio $(1+\theta\text{L})$:
+
+$$(1+\theta\text{L})^{-1}=(1-\theta\text{L}+\theta^2\text{L}-\theta^2\text{L}^3+...)$$
+
+con lo que
+
+$$
+\begin{aligned}
+    \epsilon_t&=(1+\theta\text{L})^{-1}y_t\\
+    &=(1-\theta\text{L}+\theta^2\text{L}-\theta^2\text{L}^3+...)y_t\\
+    &=y_T-\theta y_{t-1}+\theta^2y_{t-1}-\theta^3 y_{t-3}+...\\
+    y_t&=\epsilon_t+\theta y_{t-1}-\theta^2y_{t-2}+\theta y_{t-3}-...\\
+\end{aligned}
+$$
+
+## Invertibilidad de un proceso MA(1)
+
+Es decir, podemos representar el proceso MA(1) como un proceso AR($\infty$).
+
+## Proceso de media móvil MA(q)
+
+ Es fácil extender el proceso MA(1) para incluir más rezagos. El proceso MA(q) es
+
+
+$$
+\begin{aligned}
+    y_t &=\mu+\epsilon_{t}+\theta_1\epsilon_{t-1}+...+\theta_q\epsilon_{t-q}\\
+    &=\mu +(1+\theta_1\text{L}+...+\theta_q\text{L}^q)\epsilon_t\\
+    &=\mu+\Theta(\text{L})\epsilon_t
+\end{aligned}
+$$
+
+con $\epsilon_t$ ruido blanco.
+
+## Proceso de media móvil MA(q)
+
+Su valor esperado es
+
+$$
+\begin{aligned}
+    \mathbb{E}(y_t) &=\mathbb{E}(\mu+\epsilon_{t}+\theta_1\epsilon_{t-1}+...+\theta_q\epsilon_{t-q}) \\
+    &=\mu+\mathbb{E}(\epsilon_{t})+\theta_1\mathbb{E}(\epsilon_{t-1})+...+\theta_q\mathbb{E}(\epsilon_{t-q})\\
+    &=\mu
+\end{aligned}
+$$
+
+## Proceso de media móvil MA(q)
+
+Su varianza es
+
+$$
+\begin{aligned}
+    \text{Var}[y_t]&=\mathbb{E}[(y_t-\mu)^2]\\
+    &=\mathbb{E}[\epsilon_t+\theta_1\epsilon_{t-1}+...+\theta_q\epsilon_{t-1})^2]\\
+    &=\sigma^2+\theta_1^2\sigma^2+...+\theta_q^2\sigma^2\\
+    &=(1+\theta_1^2+...+\theta_q^2)\sigma^2
+\end{aligned}
+$$
+
+## Proceso de media móvil MA(q)
+
+mientras que su autocovarianza es
+
+$$\gamma_j=\begin{cases}
+(\theta_j+\theta_{j+1}\theta_1+\theta_{j+2}\theta_2+...+\theta_{j+q}\theta_{q-j})\sigma^2 & \text{ si }j=1,2,...,q\\
+0 & \text{ para }j>q
+\end{cases}
+$$
+
+es decir, una característica de un proceso MA(q) es que todas sus autocorrelaciones para rezagos mayores a $q$ son cero. 
+
+## Invertibilidad de un proceso MA(q)
+
+El proceso MA(q)
+$$y_t=\mu+\Theta(\text{L})\epsilon_t$$
+
+será invertible si y solo si las raíces del polinomio $\Theta(\text{L})$ están todas fuera del círculo unitario. En ese caso, el proceso se puede representar por
+$$\epsilon_t=\Theta^{-1}(\text{L})(y_t-\mu)$$
+
+lo cual corresponde a un proceso AR($\infty$).
+
+## Función impulso respuesta de un proceso MA(q)
+
+La función de impulso respuesta está definida por
+
+$$\Psi(j)=\frac{\partial y_{t+j}}{\partial \epsilon_t}$$
+
+es decir, nos dice cuánto cambia $y$ luego de $j$ periodos ante una perturbación. Para series estacionarias, podemos escribir
+
+$$\Psi(j)=\frac{\partial y_t}{\partial \epsilon_{t-j}}$$
+
+Pero como $y_t=\mu+\epsilon_t+\theta_1\epsilon_{t-1}+...+\theta_q\epsilon_{t-1}$ es fácil ver que
+
+$$\Psi(j)=\theta_j$$
+
+es decir, la función de impulso respuesta es idéntica a los coeficientes del proceso MA(q).
+
+## Proceso media móvil de orden infinito: MA($\infty$)
+
+Definimos el proceso MA($\infty$) como 
+$$y_t=\mu+\psi_0\epsilon_t+\psi_1\epsilon_{t-1}+\psi\epsilon_{t-1}+...$$
+
+Su media es
+$$\mathbb{E}[y_t]=\mu$$
+
+Su varianza es
+$$\gamma_0=(\psi_0^2+\psi_1^2+\psi_2^2+...)\sigma^2$$
+
+la cual es finita siempre y cuando
+
+$$\sum_{j=0}^\infty \psi_j^2<\infty$$
+
+
+## Metodología Box-Jenkins
+
+El enfoque para pronosticar de Box-Jenkins consiste en cuatro etapas:
+
+- Transformar los datos (de ser necesario) para que el supuesto de estacionariedad sea razonable.
+- Adivinar valores pequeños de $p$ y $q$ para un modelo ARMA(p, q) que pueda describir la serie transformada.
+- Estimar los parámetros de $\phi(\text{L})$ y $\theta(\text{L})$.
+- Realizar análisis de diagnóstico para confiramar que el modelo es consistente con los datos observados.
+
+## Practicando con un proceso MA
+
+```{r}
+
+library(forecast)
+set.seed(123)
+n <- 200
+theta1 <- 0.7  
+wn <- rnorm(n)  
+
+x_ma1 <- wn
+for (t in 2:n) {
+  x_ma1[t] <- wn[t] + theta1 * wn[t-1]
+}
+
+par(mfrow = c(1,1))
+plot(x_ma1, type = "l", main = "Serie simulada MA(1)", col = "blue", xlab = "Tiempo", ylab = expression(x[t]))
+```
+
+## Practicando con un proceso MA
+
+```{r}
+library(tseries)
+adf.test(x_ma1)
+```
+
+## Practicando con un proceso MA
+
+```{r}
+par(mfrow = c(1,2))
+acf(x_ma1, main = "ACF MA(1)", lag.max = 20)
+pacf(x_ma1, main = "PACF MA(1)", lag.max = 20)
+par(mfrow = c(1,1))
+```
+## Practicando con un proceso MA
+```{r}
+modelo_ma1 <- Arima(x_ma1, order = c(0,0,1))
+summary(modelo_ma1)
+
+```
+
+## Practicando cno un proceso MA
+
+```{r}
+
+coefs_ma1 <- coef(modelo_ma1)
+
+
+irf_ma1 <- c(1, coefs_ma1["ma1"], rep(0, 8))
+
+
+barplot(irf_ma1, main = "Impulso-Respuesta MA(1)", names.arg = 0:9,
+        ylab = "Respuesta", xlab = "Periodo", col = "lightblue")
+abline(h = 0, lty = 2)
+```
+## Practicando con un proceso MA
+
+```{r}
+
+set.seed(123)
+n <- 200
+theta1 <- 0.5
+theta2 <- -0.3
+wn <- rnorm(n)
+
+
+x_ma2 <- wn
+x_ma2[2] <- wn[2] + theta1 * wn[1]
+for (t in 3:n) {
+  x_ma2[t] <- wn[t] + theta1 * wn[t-1] + theta2 * wn[t-2]
+}
+
+
+par(mfrow = c(1,1))
+plot(x_ma2, type = "l", main = "Serie simulada MA(2)", col = "darkgreen", xlab = "Tiempo", ylab = expression(x[t]))
+
+```
+
+## Practicando con un proceso MA
+```{r}
+
+
+adf.test(x_ma2)
+
+```
+
+## Practicando con un proceso MA
+```{r}
+
+par(mfrow = c(1,2))
+acf(x_ma2, main = "ACF MA(2)", lag.max = 20)
+pacf(x_ma2, main = "PACF MA(2)", lag.max = 20)
+par(mfrow = c(1,1))
+```
+## Practicando con un proceso MA
+```{r}
+modelo_ma2 <- Arima(x_ma2, order = c(0,0,2))
+summary(modelo_ma2)
+
+```
+## Practicando con un proceso MA
+```{r}
+
+coefs_ma2 <- coef(modelo_ma2)
+
+
+irf_ma2 <- c(1, coefs_ma2["ma1"], coefs_ma2["ma2"], rep(0, 7))
+
+
+barplot(irf_ma2, main = "Impulso-Respuesta MA(2)", names.arg = 0:9,
+        ylab = "Respuesta", xlab = "Periodo", col = "lightgreen")
+abline(h = 0, lty = 2)
+```
